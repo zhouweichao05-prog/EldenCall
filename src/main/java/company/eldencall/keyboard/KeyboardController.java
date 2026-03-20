@@ -20,6 +20,10 @@ import java.awt.event.KeyEvent;
  *   <li><b>快捷键模式</b>：模拟组合键（如 Ctrl+C、Alt+F4 等），用于控制应用程序。</li>
  * </ol>
  * </p>
+ *
+ * <p><b>关于 headless 问题</b>：Spring Boot 默认将 {@code java.awt.headless} 设为 {@code true}，
+ * 导致 {@link Robot} 无法初始化。本类在 {@link PostConstruct} 阶段主动将其重置为 {@code false}，
+ * 确保在 Windows/macOS/Linux 桌面环境下均可正常使用。</p>
  */
 @Slf4j
 @Component
@@ -41,13 +45,17 @@ public class KeyboardController {
 
     @PostConstruct
     public void init() {
+        // Spring Boot 会将 java.awt.headless 设为 true，导致 Robot 初始化失败。
+        // 本项目运行在桌面环境，需要主动将其设为 false。
+        System.setProperty("java.awt.headless", "false");
+
         try {
             robot = new Robot();
             robot.setAutoDelay(keyDelayMs);
             robot.setAutoWaitForIdle(true);
             log.info("键盘控制器初始化成功，按键延迟：{} ms", keyDelayMs);
         } catch (AWTException e) {
-            log.error("Robot 初始化失败（可能是无头环境）：{}", e.getMessage());
+            log.error("Robot 初始化失败：{}。请确认当前运行环境有图形显示（非纯服务器/SSH无桌面环境）。", e.getMessage());
         }
     }
 
@@ -131,70 +139,52 @@ public class KeyboardController {
         log.debug("组合键执行完成，按键数：{}", keyCodes.length);
     }
 
-    /**
-     * 模拟按下回车键。
-     */
+    /** 模拟按下回车键。 */
     public void pressEnter() {
         pressKey(KeyEvent.VK_ENTER);
     }
 
-    /**
-     * 模拟按下退格键（删除光标前一个字符）。
-     */
+    /** 模拟按下退格键（删除光标前一个字符）。 */
     public void pressBackspace() {
         pressKey(KeyEvent.VK_BACK_SPACE);
     }
 
-    /**
-     * 模拟按下 Escape 键。
-     */
+    /** 模拟按下 Escape 键。 */
     public void pressEscape() {
         pressKey(KeyEvent.VK_ESCAPE);
     }
 
-    /**
-     * 模拟全选操作（Ctrl+A）。
-     */
+    /** 模拟全选操作（Ctrl+A）。 */
     public void selectAll() {
         pressCombo(KeyEvent.VK_CONTROL, KeyEvent.VK_A);
         log.debug("执行全选（Ctrl+A）");
     }
 
-    /**
-     * 模拟复制操作（Ctrl+C）。
-     */
+    /** 模拟复制操作（Ctrl+C）。 */
     public void copy() {
         pressCombo(KeyEvent.VK_CONTROL, KeyEvent.VK_C);
         log.debug("执行复制（Ctrl+C）");
     }
 
-    /**
-     * 模拟粘贴操作（Ctrl+V）。
-     */
+    /** 模拟粘贴操作（Ctrl+V）。 */
     public void paste() {
         pressCombo(KeyEvent.VK_CONTROL, KeyEvent.VK_V);
         log.debug("执行粘贴（Ctrl+V）");
     }
 
-    /**
-     * 模拟撤销操作（Ctrl+Z）。
-     */
+    /** 模拟撤销操作（Ctrl+Z）。 */
     public void undo() {
         pressCombo(KeyEvent.VK_CONTROL, KeyEvent.VK_Z);
         log.debug("执行撤销（Ctrl+Z）");
     }
 
-    /**
-     * 模拟保存操作（Ctrl+S）。
-     */
+    /** 模拟保存操作（Ctrl+S）。 */
     public void save() {
         pressCombo(KeyEvent.VK_CONTROL, KeyEvent.VK_S);
         log.debug("执行保存（Ctrl+S）");
     }
 
-    /**
-     * 模拟切换窗口操作（Alt+Tab）。
-     */
+    /** 模拟切换窗口操作（Alt+Tab）。 */
     public void switchWindow() {
         pressCombo(KeyEvent.VK_ALT, KeyEvent.VK_TAB);
         log.debug("执行切换窗口（Alt+Tab）");

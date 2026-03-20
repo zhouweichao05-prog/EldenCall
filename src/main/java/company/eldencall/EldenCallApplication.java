@@ -1,6 +1,7 @@
 package company.eldencall;
 
 import company.eldencall.command.VoiceCommandProcessor;
+import company.eldencall.keyboard.KeyboardController;
 import company.eldencall.recognizer.WhisperRecognizer;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
@@ -29,6 +30,10 @@ import java.util.Scanner;
 public class EldenCallApplication {
 
     public static void main(String[] args) {
+        // !! 必须在 Spring Boot 启动前设置，否则 Spring Boot 会将其强制设为 true
+        // 导致 java.awt.Robot 抛出 "headless environment" 异常
+        System.setProperty("java.awt.headless", "false");
+
         SpringApplication.run(EldenCallApplication.class, args);
     }
 
@@ -38,24 +43,12 @@ public class EldenCallApplication {
             VoiceListenerService listenerService = ctx.getBean(VoiceListenerService.class);
             WhisperRecognizer recognizer = ctx.getBean(WhisperRecognizer.class);
             VoiceCommandProcessor commandProcessor = ctx.getBean(VoiceCommandProcessor.class);
+            KeyboardController keyboardController = ctx.getBean(KeyboardController.class);
 
             printBanner();
 
-            if (!recognizer.isInitialized()) {
-                System.out.println();
-                System.out.println("  [!] Whisper 模型未加载，请先下载模型文件：");
-                System.out.println();
-                System.out.println("      mkdir -p models");
-                System.out.println("      curl -L -o models/ggml-base.bin \\");
-                System.out.println("        https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin");
-                System.out.println();
-                System.out.println("  下载完成后重新运行本程序。");
-                System.out.println();
-                return;
-            }
-
-            System.out.println("  [OK] Whisper 模型已就绪，可以开始语音识别。");
-            System.out.println();
+            // 打印各模块就绪状态
+            printStatus(recognizer, keyboardController);
 
             Scanner scanner = new Scanner(System.in);
             boolean running = true;
@@ -68,6 +61,11 @@ public class EldenCallApplication {
 
                 switch (input) {
                     case "1":
+                        if (!recognizer.isInitialized()) {
+                            System.out.println("  [!] Whisper 模型未加载，请先按照提示下载模型文件。");
+                            System.out.println();
+                            break;
+                        }
                         System.out.println();
                         System.out.println("  [*] 准备录音，请在提示后说话...");
                         System.out.println("  [*] 录音中（请说话）...");
@@ -81,6 +79,11 @@ public class EldenCallApplication {
                         break;
 
                     case "2":
+                        if (!recognizer.isInitialized()) {
+                            System.out.println("  [!] Whisper 模型未加载，请先按照提示下载模型文件。");
+                            System.out.println();
+                            break;
+                        }
                         if (listenerService.isContinuousListening()) {
                             System.out.println("  [!] 持续监听已在运行中。");
                         } else {
@@ -137,6 +140,33 @@ public class EldenCallApplication {
         System.out.println("  ║         EldenCall - 中文语音键盘控制器          ║");
         System.out.println("  ║   本地 Whisper 模型 · 离线运行 · 无需网络      ║");
         System.out.println("  ╚═══════════════════════════════════════════════╝");
+        System.out.println();
+    }
+
+    private static void printStatus(WhisperRecognizer recognizer, KeyboardController keyboard) {
+        // Whisper 模型状态
+        if (recognizer.isInitialized()) {
+            System.out.println("  [OK] Whisper 模型已就绪");
+        } else {
+            System.out.println("  [!!] Whisper 模型未加载，请先下载模型文件：");
+            System.out.println();
+            System.out.println("       Windows（在项目根目录执行）：");
+            System.out.println("         mkdir models");
+            System.out.println("         curl -L -o models\\ggml-base.bin ^");
+            System.out.println("           https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin");
+            System.out.println();
+            System.out.println("       Linux / macOS：");
+            System.out.println("         bash download-model.sh base");
+            System.out.println();
+            System.out.println("       下载完成后重新运行本程序。");
+        }
+
+        // 键盘控制器状态
+        if (keyboard.isAvailable()) {
+            System.out.println("  [OK] 键盘控制器已就绪");
+        } else {
+            System.out.println("  [!!] 键盘控制器不可用（当前环境无图形显示）");
+        }
         System.out.println();
     }
 
